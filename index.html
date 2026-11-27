@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>고대 유적의 석판 — 프로토타입</title>
+<style>
+  :root{
+    --gold:#d9b45c;
+    --gold-dark:#8a6a28;
+    --stone:#9a938a;
+    --stone-dark:#6b645c;
+    --frame:#3a2f22;
+    --x2:#e0a41f;
+    --x5:#e2822f;
+    --x10:#c060e0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;}
+  body{
+    background:#0b0d12;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    gap:36px;
+    padding:24px 16px;
+    flex-wrap:wrap;
+  }
+
+  /* ── 유적 배경 ── */
+  .device{
+    position:relative;
+    width:370px;
+    height:740px;
+    border-radius:10px;
+    overflow:hidden;
+    background:
+      radial-gradient(ellipse 60% 40% at 50% 8%, rgba(120,190,255,.35), transparent 70%),
+      radial-gradient(ellipse 80% 60% at 50% 45%, #1c2f45 0%, #131c2a 55%, #0a0e15 100%);
+    box-shadow:0 10px 40px rgba(0,0,0,.6);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    user-select:none;
+  }
+  /* 좌우 기둥 */
+  .pillar{
+    position:absolute; top:0; bottom:0; width:56px;
+    background:linear-gradient(90deg,#2a3444,#3a4658 40%,#232c3a);
+    opacity:.85;
+  }
+  .pillar.l{left:0}
+  .pillar.r{right:0}
+  .pillar span{
+    position:absolute; left:50%; transform:translateX(-50%);
+    color:rgba(217,180,92,.55); font-size:15px; letter-spacing:2px;
+    writing-mode:vertical-rl;
+  }
+  .pillar.l span{top:16%}
+  .pillar.r span{top:12%}
+
+  /* 상단 보물상자 */
+  .chest{
+    position:relative;
+    margin-top:14px;
+    font-size:40px;
+    filter:drop-shadow(0 0 22px rgba(140,200,255,.55));
+    z-index:2;
+  }
+
+  /* 금테 배너 */
+  .banner{
+    position:relative;
+    z-index:3;
+    margin-top:-14px;
+    width:314px;
+    min-height:64px;
+    background:linear-gradient(180deg,#4a3c2a,#2f2519);
+    border:3px solid var(--gold);
+    border-radius:8px;
+    box-shadow:0 0 0 2px var(--frame), 0 4px 14px rgba(0,0,0,.6);
+    display:flex; align-items:center; justify-content:center;
+    padding:10px 16px;
+    text-align:center;
+  }
+  .banner .msg{color:#f0e2c2; font-size:14px; font-weight:600; line-height:1.5}
+  .banner .rewards{display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:center}
+  .banner .rewards span{color:#f0e2c2; font-size:12.5px; font-weight:700}
+  .banner .rewards b{color:var(--gold)}
+  .banner::before,.banner::after{
+    content:"";
+    position:absolute; top:-9px; width:12px; height:12px;
+    background:var(--gold); transform:rotate(45deg);
+    border:2px solid var(--frame);
+  }
+  .banner::before{left:-9px}
+  .banner::after{right:-9px}
+
+  /* ── 석판 (원근) ── */
+  .slab-wrap{
+    flex:1;
+    display:flex; align-items:center; justify-content:center;
+    width:100%;
+    z-index:4;
+    padding:0 10px 6px;
+  }
+  .slab{
+    transform:perspective(900px) rotateX(16deg);
+    transform-origin:center top;
+    background:linear-gradient(180deg,#8f887e,#6d665d);
+    border-radius:8px;
+    padding:14px;
+    box-shadow:
+      0 22px 30px rgba(0,0,0,.55),
+      inset 0 2px 0 rgba(255,255,255,.18);
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:7px;
+  }
+  .tile{
+    position:relative;
+    z-index:1;
+    width:56px; height:56px;
+    border-radius:5px;
+    background:linear-gradient(180deg,#b0a99e,#8d867c);
+    box-shadow:
+      0 4px 0 #57514a,
+      0 6px 8px rgba(0,0,0,.45),
+      inset 0 1px 0 rgba(255,255,255,.45);
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    cursor:pointer;
+    position:relative;
+    transition:transform .08s, box-shadow .08s, background .25s;
+  }
+  .tile .glyph{
+    font-size:20px;
+    color:#5f584f;
+    text-shadow:0 1px 0 rgba(255,255,255,.5);
+    line-height:1;
+  }
+  .tile .amt{
+    font-size:9px; font-weight:800; color:#5f584f;
+    margin-top:1px;
+  }
+  /* 눌리는 느낌 */
+  .tile.pressable:active{
+    transform:translateY(4px);
+    box-shadow:
+      0 0 0 #57514a,
+      0 1px 3px rgba(0,0,0,.5),
+      inset 0 3px 6px rgba(0,0,0,.45);
+  }
+  .tile.pressable:hover{background:linear-gradient(180deg,#bdb6aa,#989176)}
+  /* 열린(눌린) 상태 — 계속 들어가 있음 */
+  .tile.open{
+    cursor:default;
+    transform:translateY(4px);
+    background:linear-gradient(180deg,#6f6a62,#59544d);
+    box-shadow:
+      0 0 0 #57514a,
+      inset 0 3px 7px rgba(0,0,0,.6),
+      inset 0 -1px 0 rgba(255,255,255,.12);
+  }
+  .tile.open .glyph{color:#f0dfae; text-shadow:0 0 8px rgba(240,200,120,.55)}
+  .tile.open .amt{color:var(--gold)}
+  .tile.locked{cursor:default}
+  /* 연출 중에는 석판 전체가 입력을 받지 않음 */
+  .grid.busy{pointer-events:none}
+  .grid.busy .tile{cursor:default}
+
+  /* 번쩍 연출 */
+  .tile.flash{
+    animation:flash .34s ease-out;
+    z-index:5;
+    pointer-events:none;   /* 연출 중 오클릭 방지 */
+  }
+  @keyframes flash{
+    0%{background:#ffffff; box-shadow:0 0 34px 12px rgba(255,255,255,.95); transform:translateY(0) scale(1.14)}
+    45%{background:#fff6d8; box-shadow:0 0 24px 8px rgba(255,235,180,.8); transform:translateY(2px) scale(1.06)}
+    100%{box-shadow:0 0 0 rgba(255,255,255,0); transform:translateY(4px) scale(1)}
+  }
+  /* 빙고 배수 */
+  .tile.x2{background:linear-gradient(180deg,#8a7440,#6b5730); box-shadow:0 0 12px rgba(224,164,31,.65), inset 0 3px 7px rgba(0,0,0,.5)}
+  .tile.x5{background:linear-gradient(180deg,#8a5230,#6b3c22); box-shadow:0 0 14px rgba(226,130,47,.7), inset 0 3px 7px rgba(0,0,0,.5)}
+  .tile.x10{background:linear-gradient(180deg,#6a3a86,#4a2560); box-shadow:0 0 16px rgba(192,96,224,.75), inset 0 3px 7px rgba(0,0,0,.5)}
+  .tile.x2 .glyph,.tile.x5 .glyph,.tile.x10 .glyph{color:#fff3d0}
+  .tile.x2 .amt,.tile.x5 .amt,.tile.x10 .amt{color:#fff3d0}
+  .tile .mult{
+    position:absolute; top:-7px; right:-5px;
+    font-size:9.5px; font-weight:900; color:#1d1608;
+    padding:1px 5px; border-radius:8px;
+    display:none; box-shadow:0 2px 4px rgba(0,0,0,.5);
+  }
+  .tile.x2 .mult{display:block;background:var(--x2)}
+  .tile.x5 .mult{display:block;background:var(--x5);color:#fff}
+  .tile.x10 .mult{display:block;background:var(--x10);color:#fff}
+
+  /* 문 닫힘 오버레이 */
+  .lock-overlay{
+    position:absolute; inset:0;
+    background:rgba(8,10,14,.84);
+    border-radius:8px;
+    display:none;
+    flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  }
+  .lock-overlay.show{display:flex}
+  .lock-overlay .ic{font-size:26px}
+  .lock-overlay .t1{color:#e8d7ae; font-size:13px; font-weight:700}
+  .lock-overlay .t2{color:#9a8e75; font-size:11px; text-align:center; line-height:1.5}
+
+  /* ── 하단 바 ── */
+  .bottom{
+    width:100%;
+    background:linear-gradient(180deg,#4a3c2a,#2a2118);
+    border-top:2px solid var(--gold-dark);
+    padding:12px 14px 14px;
+    display:flex; gap:10px; align-items:center;
+    z-index:2;
+    position:relative;
+  }
+  .bottom .left{
+    flex:1;
+    background:rgba(0,0,0,.4);
+    border:1px solid #5a4a2e;
+    border-radius:8px;
+    padding:9px 11px;
+    min-height:56px;
+    display:flex; flex-direction:column; justify-content:center; gap:3px;
+  }
+  .bottom .left .row{display:flex; justify-content:space-between; font-size:10px}
+  .bottom .left .row span{color:#a2957a}
+  .bottom .left .row b{font-weight:800}
+  .bottom .right{
+    background:rgba(0,0,0,.4);
+    border:1px solid #5a4a2e;
+    border-radius:8px;
+    padding:9px 14px;
+    text-align:center;
+    min-width:150px;
+  }
+  .bottom .right .label{color:#f0e2c2; font-size:13px; font-weight:800}
+  .dots{display:flex; gap:7px; justify-content:center; margin-top:6px}
+  .dots i{
+    width:13px; height:13px; border-radius:50%;
+    border:1.5px solid #7a663c; background:transparent;
+    display:block;
+  }
+  .dots i.used{background:var(--gold); border-color:var(--gold); box-shadow:0 0 7px rgba(217,180,92,.7)}
+
+  .key-btn{
+    margin-top:8px;
+    background:linear-gradient(180deg,#e0bb63,#b8913f);
+    border:none; border-radius:7px;
+    padding:9px 0; width:100%;
+    color:#2c2410; font-size:13px; font-weight:800;
+    cursor:pointer;
+    box-shadow:0 3px 0 #7a5f22;
+  }
+  .key-btn:active{transform:translateY(2px); box-shadow:0 1px 0 #7a5f22}
+
+  /* ── 우측 디버그 패널 ── */
+  .side{width:320px; color:#c9c9cc}
+  .side h2{color:var(--gold); font-size:15px; margin:0 0 8px}
+  .side .opts{
+    background:#171a20; border:1px solid #2a2f38; border-radius:8px;
+    padding:12px 14px; font-size:12.5px; line-height:1.9; margin-bottom:16px;
+  }
+  .side .opts label{display:flex; align-items:center; gap:7px; cursor:pointer}
+  .log{
+    background:#171a20; border:1px solid #2a2f38; border-radius:8px;
+    padding:11px 13px; height:300px; overflow-y:auto;
+    font-size:12px; line-height:1.7;
+  }
+  .log p{border-bottom:1px dashed #2a2f38; padding:3px 0}
+  .log .c{color:var(--gold); font-weight:700}
+  .log .b{color:#f5c34d; font-weight:800}
+  .log .r{color:#e07470; font-weight:700}
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="pillar l"><span>ᚦᚱᛁᚲ</span></div>
+  <div class="pillar r"><span>ᛒᛇᚹᛃ</span></div>
+
+  <div class="chest">🧰</div>
+
+  <div class="banner">
+    <div class="msg" id="bannerMsg">석판을 눌러 잠들어 있는 보물을 깨워 보세요</div>
+    <div class="rewards" id="bannerRewards" style="display:none"></div>
+  </div>
+
+  <div class="slab-wrap">
+    <div class="slab" style="position:relative">
+      <div class="grid" id="grid"></div>
+      <div class="lock-overlay" id="lockOverlay">
+        <div class="ic">🔒</div>
+        <div class="t1">유적의 문이 닫혔습니다</div>
+        <div class="t2">유적 열쇠가 있어야<br>석판을 다시 조작할 수 있습니다</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="left" id="bonusBox">
+      <div class="row"><span>빙고 1줄</span><b style="color:var(--x2)">빙고 칸 2배</b></div>
+      <div class="row"><span>빙고 2줄</span><b style="color:var(--x5)">빙고 칸 5배</b></div>
+      <div class="row"><span>빙고 3줄</span><b style="color:var(--x10)">빙고 칸 10배</b></div>
+    </div>
+    <div class="right">
+      <div class="label">조작 기회 <span id="usedCount">0</span> / 5</div>
+      <div class="dots" id="dots"></div>
+      <button class="key-btn" id="keyBtn" style="display:none">🗝️ 열쇠 사용 (새 석판)</button>
+    </div>
+  </div>
+</div>
+
+<div class="side">
+  <h2>테스트 옵션</h2>
+  <div class="opts">
+    <label><input type="checkbox" id="optReveal" checked> 닫힌 석판에 보상 내용 표시 (해제 시 룬으로 가림)</label>
+    <label><input type="checkbox" id="optSlow"> 연출 느리게 (1초)</label>
+  </div>
+  <h2>로그</h2>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+// ── 보상 구성 (16칸) ──
+const ITEM_POOL = [
+  ...Array(4).fill({name:"장비 상자",    icon:"📦", amt:10}),
+  ...Array(3).fill({name:"펫 소환권",    icon:"🐾", amt:5}),
+  ...Array(3).fill({name:"스킬 소환권",  icon:"📜", amt:5}),
+  ...Array(2).fill({name:"검신 소환권",  icon:"⚔️", amt:2}),
+  ...Array(2).fill({name:"타이머",       icon:"⏱️", amt:1}),
+  ...Array(2).fill({name:"다이아",       icon:"💎", amt:100}),
+];
+const RUNES = ["ᚦ","ᚱ","ᚲ","ᛃ","ᛇ","ᛒ","ᛗ","ᛊ","ᛏ","ᚹ","ᚾ","ᛞ","ᛚ","ᛜ","ᚷ","ᛖ"];
+
+// 빙고 라인 (가로4/세로4/대각2)
+const LINES = [];
+for (let r=0;r<4;r++) LINES.push({name:`가로 ${r+1}줄`, cells:[r*4,r*4+1,r*4+2,r*4+3]});
+for (let c=0;c<4;c++) LINES.push({name:`세로 ${c+1}줄`, cells:[c,c+4,c+8,c+12]});
+LINES.push({name:"대각선 ↘", cells:[0,5,10,15]});
+LINES.push({name:"대각선 ↙", cells:[3,6,9,12]});
+
+const MULT = {0:1, 1:2, 2:5, 3:10};
+const MULT_CLASS = {1:"x2", 2:"x5", 3:"x10"};
+const MAX_PICKS = 5;
+
+let tiles=[], runeMap=[], opened=new Array(16).fill(false);
+let picks=0, cycle=1, prevBingo=0, finished=false, busy=false;
+
+const grid=document.getElementById("grid");
+const dotsEl=document.getElementById("dots");
+const usedEl=document.getElementById("usedCount");
+const bannerMsg=document.getElementById("bannerMsg");
+const bannerRewards=document.getElementById("bannerRewards");
+const lockOverlay=document.getElementById("lockOverlay");
+const keyBtn=document.getElementById("keyBtn");
+const logEl=document.getElementById("log");
+const optReveal=document.getElementById("optReveal");
+const optSlow=document.getElementById("optSlow");
+
+function delay(){ return optSlow.checked ? 1000 : 300; }
+function fmt(n){ return n.toLocaleString("ko-KR"); }
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function addLog(h){const p=document.createElement("p");p.innerHTML=h;logEl.prepend(p);}
+
+function build(){
+  grid.classList.remove("busy");
+  tiles=shuffle(ITEM_POOL);
+  runeMap=shuffle(RUNES);
+  opened.fill(false);
+  grid.innerHTML="";
+  tiles.forEach((t,i)=>{
+    const d=document.createElement("div");
+    d.className="tile pressable";
+    d.id="t"+i;
+    d.innerHTML=`<span class="mult"></span><span class="glyph"></span><span class="amt"></span>`;
+    d.addEventListener("click",()=>onPick(i));
+    grid.appendChild(d);
+  });
+  // 기회 점
+  dotsEl.innerHTML="";
+  for(let i=0;i<MAX_PICKS;i++) dotsEl.appendChild(document.createElement("i"));
+}
+
+function render(){
+  const lines=LINES.filter(l=>l.cells.every(c=>opened[c]));
+  // 완성된 줄 수에 따라 배율 결정, 빙고에 포함된 모든 칸에 동일 적용
+  const lineMult = MULT[Math.min(lines.length,3)];
+  const inBingo = new Array(16).fill(false);
+  lines.forEach(l=>l.cells.forEach(c=>inBingo[c]=true));
+  const totals={};
+
+  for(let i=0;i<16;i++){
+    const el=document.getElementById("t"+i);
+    el.classList.remove("x2","x5","x10","pressable","locked");
+    const g=el.querySelector(".glyph"), a=el.querySelector(".amt"), m=el.querySelector(".mult");
+    m.textContent="";
+
+    if(!opened[i]){
+      el.classList.remove("open");
+      if(optReveal.checked){ g.textContent=tiles[i].icon; a.textContent="×"+fmt(tiles[i].amt); }
+      else { g.textContent=runeMap[i]; a.textContent=""; }
+      if(!finished && !busy) el.classList.add("pressable"); else el.classList.add("locked");
+      continue;
+    }
+
+    el.classList.add("open");
+    const t=tiles[i];
+    const mult = inBingo[i] ? lineMult : 1;
+    totals[t.name]=(totals[t.name]||0)+t.amt*mult;
+    g.textContent=t.icon;
+    a.textContent=fmt(t.amt*mult);
+    if(inBingo[i]){
+      el.classList.add(MULT_CLASS[Math.min(lines.length,3)]);
+      m.textContent="×"+mult;
+    }
+  }
+
+  const keys=Object.keys(totals);
+  if(keys.length){
+    bannerMsg.style.display="none";
+    bannerRewards.style.display="flex";
+    bannerRewards.innerHTML=keys.map(k=>{
+      const it=ITEM_POOL.find(x=>x.name===k);
+      return `<span>${it.icon} <b>${fmt(totals[k])}</b></span>`;
+    }).join("");
+  }else{
+    bannerMsg.style.display="block";
+    bannerRewards.style.display="none";
+  }
+
+  usedEl.textContent=picks;
+  [...dotsEl.children].forEach((d,i)=>d.classList.toggle("used", i<picks));
+  lockOverlay.classList.toggle("show", finished);
+  keyBtn.style.display = finished ? "block" : "none";
+  return lines;
+}
+
+function report(i,label){
+  const t=tiles[i];
+  const lines=render();
+  let msg=`<span class="c">[${cycle}회차]</span> ${label} · ${t.icon} ${t.name} ${fmt(t.amt)}`;
+  if(lines.length>prevBingo){
+    msg+=` <span class="b">빙고 ${lines.length-prevBingo}줄 달성! (총 ${lines.length}줄)</span>`;
+  }
+  prevBingo=lines.length;
+  addLog(msg);
+}
+
+// 수동 선택 → 0.3초 후 랜덤 타일 번쩍 + 오픈
+// 연출이 진행되는 동안에는 석판 전체가 입력을 받지 않는다.
+function setBusy(v){
+  busy = v;
+  grid.classList.toggle("busy", v);
+}
+
+function onPick(i){
+  if(busy || finished || opened[i] || picks >= MAX_PICKS) return;
+
+  setBusy(true);
+  opened[i]=true;
+  picks++;
+  report(i,"직접 선택");
+
+  const closed=opened.map((v,idx)=>v?-1:idx).filter(x=>x>=0);
+  if(!closed.length){ finish(); setBusy(false); render(); return; }
+
+  const target=closed[Math.floor(Math.random()*closed.length)];
+  const el=document.getElementById("t"+target);
+
+  // 0.3초 정적 → 번쩍이며 열림 → 상태 초기화
+  setTimeout(()=>{
+    opened[target]=true;
+    render();                  // 열림 상태를 먼저 화면에 반영
+    el.classList.add("flash"); // 그 위에 번쩍 연출
+
+    setTimeout(()=>{
+      el.classList.remove("flash");
+      if(picks>=MAX_PICKS) finish();
+      setBusy(false);          // 잠금 해제 후
+      report(target,"석판 반응");  // 최종 렌더 (pressable 복구)
+    }, 340);
+  }, delay());
+}
+
+function finish(){
+  finished=true;
+  addLog(`<span class="r">조작 기회 소진 — 유적의 문이 닫혔습니다</span>`);
+}
+
+keyBtn.addEventListener("click",()=>{
+  picks=0; prevBingo=0; finished=false; setBusy(false); cycle++;
+  build(); render();
+  addLog(`<span class="r">열쇠 사용 — 새 석판 (${cycle}회차, 배치 재섞기)</span>`);
+});
+
+optReveal.addEventListener("change",render);
+
+build(); render();
+</script>
+</body>
+</html>
